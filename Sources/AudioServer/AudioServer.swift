@@ -70,14 +70,19 @@ public struct AudioServer {
             }
 
             let sampleRate = params.int("sample_rate") ?? 16000
+            let context = params.string("context")
             let model = try await state.loadASR()
             let audio = try decodeWAVData(audioData, targetSampleRate: sampleRate)
-            let text = model.transcribe(audio: audio, sampleRate: sampleRate)
+            let t0 = ContinuousClock.now
+            let text = model.transcribe(audio: audio, sampleRate: sampleRate, context: context)
+            let inferenceMs = Double(t0.duration(to: .now).components.attoseconds) / 1e15
 
-            return jsonResponse([
+            var result: [String: Any] = [
                 "text": text,
-                "duration": round(Double(audio.count) / Double(sampleRate) * 100) / 100
-            ] as [String: Any])
+                "duration": round(Double(audio.count) / Double(sampleRate) * 100) / 100,
+            ]
+            result["inference_ms"] = round(inferenceMs * 10) / 10
+            return jsonResponse(result)
         }
 
         router.post("/speak") { request, _ in
